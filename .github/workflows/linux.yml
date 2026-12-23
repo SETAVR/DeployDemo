@@ -21,7 +21,7 @@ jobs:
       - uses: jurplel/install-qt-action@v4
         with:
           version: '6.8.3'
-          archives: 'qtbase qtsvg'
+          archives: 'qtbase qtsvg icu'
       - name: Собрать и развернуть приложение
         run: |
           bash scripts/deploy_linux.sh
@@ -35,14 +35,13 @@ jobs:
           dist/linux/bin/DeployDemo &
           pid=$!
           win=$(timeout 15 xdotool search --sync --onlyvisible --pid "$pid" --name DeployDemo | head -1)
+          sleep 1
           xdotool windowfocus "$win" key space
           sleep 2
+          import -window "$win" linux.png
           xdotool key Tab Tab ctrl+a ctrl+c
           sleep 1
-          xclip -selection clipboard -o | tee report.txt
-          xdotool key Right Shift+Tab Shift+Tab
-          sleep 1
-          import -window "$win" linux.png
+          timeout 5 xclip -selection clipboard -o | tee report.txt
           kill "$pid"
           grep -F 'SQLite: 2' report.txt
           grep -F 'Поддержка TLS: да' report.txt
