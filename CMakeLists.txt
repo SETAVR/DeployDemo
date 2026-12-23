@@ -23,3 +23,11 @@ qt_add_resources(DeployDemo "app_files"
     PREFIX "/"
     FILES icons/app.svg text/about.txt
 )
+
+install(TARGETS DeployDemo RUNTIME DESTINATION bin)
+qt_generate_deploy_app_script(
+    TARGET DeployDemo
+    OUTPUT_SCRIPT deploy_script
+    NO_TRANSLATIONS
+)
+install(SCRIPT ${deploy_script})
