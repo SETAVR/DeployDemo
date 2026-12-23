@@ -1,0 +1,15 @@
+.work/
+build*/
+dist/
+AppDir/
+*.AppImage
+*.exe
+*.dll
+*.so*
+*.obj
+*.o
+*.pdb
+*.user
+.qtcreator/
+env.bat
+/*.pdf
