@@ -1,0 +1,60 @@
+name: Проверка дистрибутива Linux
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md', 'docs/**']
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Установить инструменты сборки и проверки окна
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ninja-build xvfb xdotool xclip imagemagick libxcb-cursor0 \
+            libxkbcommon-x11-0 libxcb-xinerama0 libegl1 libopengl0 libxcb-icccm4 \
+            libxcb-keysyms1 libxcb-image0 libxcb-render-util0
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          archives: 'qtbase qtsvg'
+      - name: Собрать и развернуть приложение
+        run: |
+          bash scripts/deploy_linux.sh
+          tar -czf DeployDemo-linux.tar.gz -C dist/linux .
+      - name: Проверить запуск без доступа к комплекту Qt
+        run: |
+          mv "$QT_ROOT_DIR" "$RUNNER_TEMP/qt-sdk"
+          unset LD_LIBRARY_PATH QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH
+          ldd dist/linux/bin/DeployDemo
+          xvfb-run -a bash -eo pipefail <<'CHECK'
+          dist/linux/bin/DeployDemo &
+          pid=$!
+          win=$(timeout 15 xdotool search --sync --onlyvisible --pid "$pid" --name DeployDemo | head -1)
+          xdotool windowfocus "$win" key space
+          sleep 2
+          xdotool key Tab Tab ctrl+a ctrl+c
+          sleep 1
+          xclip -selection clipboard -o | tee report.txt
+          xdotool key Right Shift+Tab Shift+Tab
+          sleep 1
+          import -window "$win" linux.png
+          kill "$pid"
+          grep -F 'SQLite: 2' report.txt
+          grep -F 'Поддержка TLS: да' report.txt
+          grep -F 'https' report.txt
+          grep -F 'Значок из ресурсов: загружен' report.txt
+          grep -E 'байт: [1-9]' report.txt
+          CHECK
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DeployDemo-linux
+          path: |
+            DeployDemo-linux.tar.gz
+            linux.png
+            report.txt
